@@ -46,6 +46,14 @@ public class ExceptionHandlingMiddleware
             return;
         }
 
+        if (exception is InvalidResetTokenException)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(ApiResponseDto<object>.Fail(
+                exception.Message, new Dictionary<string, string[]> { ["code"] = [InvalidResetTokenException.Code] }));
+            return;
+        }
+
         var (statusCode, message) = exception switch
         {
             FolderNotFoundException => (HttpStatusCode.NotFound, "Pasta não encontrada"),
@@ -53,6 +61,7 @@ public class ExceptionHandlingMiddleware
             ArgumentException => (HttpStatusCode.BadRequest, exception.Message),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, exception.Message),
             ConflictException => (HttpStatusCode.Conflict, exception.Message),
+            PasswordResetUnavailableException => (HttpStatusCode.ServiceUnavailable, exception.Message),
             DemoUnavailableException => (HttpStatusCode.ServiceUnavailable, exception.Message),
             _ => (HttpStatusCode.InternalServerError, "Erro interno do servidor")
         };

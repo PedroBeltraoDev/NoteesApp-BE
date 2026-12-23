@@ -1,0 +1,43 @@
+<Modal Title="@(Folder is null ? "Nova pasta" : "Renomear pasta")" OnClose="OnClose">
+    <EditForm Model="_model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        @if (_error is not null)
+        {
+            <p class="alert alert-error" role="alert">@_error</p>
+        }
+        <div class="field">
+            <label for="folder-name">Nome</label>
+            <InputText id="folder-name" maxlength="100" autocomplete="off" aria-describedby="folder-name-error" @bind-Value="_model.Name" />
+            <div id="folder-name-error"><ValidationMessage For="() => _model.Name" /></div>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn" @onclick="OnClose">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "Salvando…" : "Salvar")</button>
+        </div>
+    </EditForm>
+</Modal>
+
+@code {
+    private readonly FolderModel _model = new();
+    private bool _busy;
+    private string? _error;
+
+    /// <summary>Pasta a renomear; null cria uma nova.</summary>
+    [Parameter] public Folder? Folder { get; set; }
+    [Parameter, EditorRequired] public Func<string, Task> OnSave { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => _model.Name = Folder?.Name ?? string.Empty;
+
+    private async Task SaveAsync()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        try { await OnSave(_model.Name.Trim()); }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

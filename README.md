@@ -11,6 +11,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 - [Tecnologias](#-tecnologias)
 - [Arquitetura](#-arquitetura)
 - [Como Rodar Localmente](#-como-rodar-localmente)
+- [Front Blazor](#-front-blazor)
 - [Testes](#-testes)
 - [Deploy](#-deploy)
 - [Segurança](#-segurança)
@@ -43,7 +44,8 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 | **Linguagem** | C# 13 |
 | **ORM** | Entity Framework Core 10 |
 | **Banco de Dados** | PostgreSQL (Neon) |
-| **Testes** | xUnit, Moq, coverlet |
+| **Front** | Blazor WebAssembly (`NotesApp.Blazor`) |
+| **Testes** | xUnit, Moq, bUnit, coverlet |
 | **Documentação** | Swagger/OpenAPI |
 | **Mapeamento** | Manual (extension methods em `Mappers/NoteMapper.cs`) |
 | **Deploy** | Render (Docker) |
@@ -156,6 +158,39 @@ http://localhost:5216/swagger
 
 ---
 
+## 🖥 Front Blazor
+
+`NotesApp.Blazor` é um front em Blazor WebAssembly que consome esta API: login, cadastro, recuperação de senha, conta demo, notas (criar,
+editar, fixar, excluir), pastas, tags e paginação. Convive com o front em Vue; a API é a mesma.
+
+```bash
+# Terminal 1: API na porta 5216, aceitando a origem do front (sem PORT ela sobe na 8080)
+PORT=5216 Cors__AllowedOrigins__0=http://localhost:5290 dotnet run --project NotesApp.Api.csproj
+
+# Terminal 2: front em http://localhost:5290
+dotnet run --project NotesApp.Blazor
+```
+
+No PowerShell, defina antes com `$env:PORT = "5216"` e `$env:Cors__AllowedOrigins__0 = "http://localhost:5290"`.
+
+- **Endereço da API:** `ApiBaseUrl` em `NotesApp.Blazor/wwwroot/appsettings.json`. Esse arquivo vai para o navegador:
+  nunca coloque segredo nele. Em produção, inclua a origem do front em `Cors__AllowedOrigins__N` na API.
+- **Publicar:** `dotnet publish NotesApp.Blazor -c Release -o publish-blazor` gera arquivos estáticos em
+  `publish-blazor/wwwroot`. A hospedagem precisa devolver `index.html` para rotas desconhecidas (é uma SPA).
+
+| Decisão | Motivo |
+|---------|--------|
+| WebAssembly, e não Blazor Server | A API REST já existe e a hospedagem é serverless; Server exigiria uma conexão WebSocket aberta por usuário |
+| CSS próprio, sem biblioteca de componentes | São poucas telas, e a identidade é a do front Vue (cores, logo, cor por pasta). Evita baixar e sobrescrever um tema inteiro |
+| Um só botão "Editar" que cobre o cartão | Clicar em qualquer ponto abre a nota, sem duplicar controles para teclado e leitor de tela |
+| Modelos copiados, sem referenciar a API | Referenciar o projeto levaria ASP.NET Core e EF para o navegador. Os testes de contrato acusam divergências |
+| Token num `DelegatingHandler` | As telas não sabem que existe JWT: ele é anexado, renovado num `401` e a chamada é repetida uma vez |
+| Uma renovação por vez, inclusive entre abas | O refresh token é de uso único e o reuso derruba todas as sessões: semáforo na aba e Web Locks entre abas |
+| Tokens no `localStorage` | Mantém o login ao recarregar. O risco é XSS: o Razor escapa todo o conteúdo e o app não usa `MarkupString`. A alternativa mais forte seria cookie `HttpOnly`, que muda a API |
+| Serviços singleton | Cada aba é um processo de um usuário só, e o `IHttpClientFactory` cria handlers em outro escopo: com Scoped, o handler veria uma sessão vazia |
+
+---
+
 ## 🧪 Testes
 
 ### Rodar Testes
@@ -176,7 +211,7 @@ dotnet test NotesApp.sln --filter "FullyQualifiedName~NoteServiceTests"
 
 ### Estrutura de Testes
 
-Os testes ficam em um projeto separado, `NotesApp.Api.Tests`:
+Os testes da API ficam em `NotesApp.Api.Tests`:
 
 ```
 NotesApp.Api.Tests/
@@ -187,8 +222,21 @@ NotesApp.Api.Tests/
 ├── ExceptionHandlingMiddlewareTests.cs # tradução de exceções em HTTP
 ├── NoteRepositoryQueryTests.cs         # SQL gerado para o Npgsql (filtro por dono, tags, paginação)
 ├── ApiIntegrationTests.cs              # API real: 401 sem/ com token inválido, paginação, health
+├── PasswordResetTests.cs               # "esqueci a senha": prazo, uso único, intervalo, falha no envio e fluxo pela API
 ├── AuthFlowTests.cs                    # API real + banco em memória: fluxo de auth e isolamento de notas
 └── TestHosts.cs                        # fábricas de host de teste
+```
+
+Os do front ficam em `NotesApp.Blazor.Tests`:
+
+```
+NotesApp.Blazor.Tests/
+├── TokenRefreshTests.cs   # renovação do token: chamadas paralelas, duas abas, recusa e falha passageira
+├── ServiceTests.cs        # cliente HTTP, sessão, logout e proteção contra open redirect
+├── FormModelTests.cs      # validação dos formulários
+├── ComponentTests.cs      # telas de login, senha e notas (bUnit)
+├── ApiContractTests.cs    # o cliente Blazor contra a API real em memória
+└── TestDoubles.cs         # servidor e storage de mentira
 ```
 
 ---
@@ -204,6 +252,8 @@ Todas as rotas de `/api/notes`, `/api/folders`, `/api/auth/me` e `/api/auth/dele
 | `POST` | `/api/auth/login` | não | Devolve os tokens (`401` para e-mail/senha inválidos) |
 | `POST` | `/api/auth/refresh` | não | Troca o refresh token por um novo par de tokens |
 | `POST` | `/api/auth/logout` | não | Revoga o refresh token informado |
+| `POST` | `/api/auth/forgot-password` | não | Envia por e-mail o link para redefinir a senha. Corpo `{ "email" }`. A resposta é a mesma, exista a conta ou não; `503` se o envio não está configurado |
+| `POST` | `/api/auth/reset-password` | não | Troca a senha. Corpo `{ "token", "password" }`. Link inválido, usado ou vencido: `400` com `errors.code = "invalid_reset_token"` |
 | `GET` | `/api/auth/me` | sim | Dados do usuário autenticado |
 | `POST` | `/api/auth/delete-account` | sim | **Exclui a conta** com as notas, pastas e sessões (definitivo). Corpo `{ "password" }` com a senha atual; a conta demo pode mandar o corpo vazio. Senha errada: `400` com `errors.code = "invalid_password"` (não é `401`, para o cliente não achar que a sessão caiu) |
 | `GET` | `/api/health` | não | Liveness: o processo está de pé (não acessa o banco) |
@@ -254,9 +304,32 @@ Regras importantes:
   as sessões** do usuário. Por isso o frontend deve evitar dois refreshes simultâneos com o mesmo token
   (ex.: duas abas): serialize a renovação.
 - **Senhas** são guardadas com PBKDF2 (`PasswordHasher` do ASP.NET Core); refresh tokens ficam no banco só como hash SHA-256.
-- **Limite de tentativas**: `register`, `login`, `refresh` e `logout` aceitam 10 requisições por minuto por IP
+- **Limite de tentativas**: `register`, `login`, `refresh`, `logout`, `forgot-password` e `reset-password` aceitam 10 requisições por minuto por IP
   (`RateLimiting:AuthPermitLimit`); acima disso a resposta é `429`.
 - **Erros** seguem o formato `{ "success": false, "message": "…", "errors": { campo: [mensagens] } }`.
+
+### Recuperação de senha
+
+1. `forgot-password` grava o **hash** de um token aleatório de 256 bits e envia o link `PasswordReset:Url#token=…`.
+2. O front lê o token e o envia com a senha nova para `reset-password`.
+
+- O link vale 30 minutos (`PasswordReset:Minutes`), funciona **uma vez** e é cancelado por um pedido mais novo. Abrir a
+  página não o consome: antivírus e leitores de e-mail costumam visitar links antes da pessoa.
+- Trocar a senha **revoga todos os refresh tokens** da conta. Um access token já emitido ainda vale até vencer (15 min).
+- Há um intervalo de 60 s entre dois e-mails para a mesma conta (`PasswordReset:CooldownSeconds`), além do limite por IP.
+- O token vai depois do `#`: o navegador não envia essa parte, então ela não aparece em logs nem no `Referer`.
+- **Limitação:** o texto da resposta não revela se a conta existe, mas o tempo pode (só há envio quando existe). O
+  cadastro já responde `409` para e-mail em uso, então isso não expõe nada novo.
+
+Em Development sem `Email:Host`, o e-mail é escrito no log da API. Para ver o e-mail de verdade, use um servidor local:
+
+```bash
+docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit   # caixa de entrada em http://localhost:8025
+# Email__Host=localhost Email__Port=1025 Email__Security=None
+```
+
+> **Migration `AddPasswordReset`**: só acrescenta duas colunas opcionais e um índice em `Users`; não mexe em dados.
+> Aplique no banco **antes** de publicar esta API (a API nova lê essas colunas).
 
 ### Paginação
 
@@ -386,6 +459,10 @@ O `Dockerfile` original continua válido para rodar localmente (`docker build .`
 | `ConnectionStrings__DefaultConnection` | (string do Neon; marque como *sensitive*) |
 | `Jwt__Key` | **Obrigatória.** Chave aleatória de no mínimo 32 caracteres (*sensitive*). A API não sobe sem ela. Trocá-la derruba todas as sessões |
 | `Cors__AllowedOrigins__0` | URL do frontend (ex.: `https://noteesapp-ui.vercel.app`). Sem isso, só `http://localhost:5173` é aceito |
+| `PasswordReset__Url` | Página do front que recebe o link (ex.: `https://meu-front/reset-password`). Sem ela, `forgot-password` responde `503` |
+| `Email__Host`, `Email__Port` | Servidor SMTP do provedor de e-mail (porta padrão 587, com STARTTLS obrigatório) |
+| `Email__Username`, `Email__Password` | Credenciais do SMTP (*sensitive*) |
+| `Email__From` | Remetente, de um domínio verificado no provedor |
 | `ENABLE_SWAGGER` | true (opcional; Swagger só fica ativo em Development ou com esta variável) |
 
 `ASPNETCORE_ENVIRONMENT` já vem como `Production` na imagem.

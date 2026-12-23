@@ -1,0 +1,21 @@
+@* Moldura das telas de entrada: marca, título e o formulário *@
+<section class="auth-card">
+    <AppLogo />
+    <h1 tabindex="-1">@Title</h1>
+    @if (Subtitle is not null)
+    {
+        <p class="auth-subtitle">@Subtitle</p>
+    }
+    @if (Error is not null)
+    {
+        <p class="alert alert-error" role="alert">@Error</p>
+    }
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

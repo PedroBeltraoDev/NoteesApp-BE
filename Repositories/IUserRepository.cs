@@ -6,8 +6,15 @@ public interface IUserRepository
 {
     Task<User?> GetByEmailAsync(string normalizedEmail);
     Task<User?> GetByIdAsync(Guid id);
+    Task<User?> GetByPasswordResetTokenAsync(string tokenHash);
     Task AddAsync(User user);
     Task UpdateAsync(User user);
+
+    /// <summary>
+    /// Grava a senha nova e revoga todas as sessões na mesma transação.
+    /// Devolve false se outra requisição usou o mesmo link antes.
+    /// </summary>
+    Task<bool> TryResetPasswordAsync(User user, DateTime now);
 
     /// <summary>Grava a conta demo e o conteúdo de exemplo de uma vez só.</summary>
     Task AddDemoAsync(User user, IEnumerable<Folder> folders, IEnumerable<Note> notes);

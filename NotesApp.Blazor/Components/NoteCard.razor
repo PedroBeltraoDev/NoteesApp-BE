@@ -1,0 +1,48 @@
+<article class="note-card" style="@FolderColor.Style(Note.Folder)" aria-labelledby="note-@Note.Id">
+    <header class="note-top">
+        <span class="folder-badge"><Icon Name="folder" /></span>
+        <div class="note-origin">
+            <p class="note-folder">@(Note.Folder ?? "Sem pasta")</p>
+            <p class="note-meta">@DateLabel</p>
+        </div>
+        <button type="button" class="icon-btn @(Note.IsPinned ? "is-pinned" : null)"
+                aria-label="@($"{PinLabel} {Note.Title}")" title="@PinLabel" @onclick="OnTogglePin"><Icon Name="pin" /></button>
+    </header>
+    <h2 id="note-@Note.Id">@Note.Title</h2>
+    @if (Note.Content.Length > 0)
+    {
+        <p class="note-content">@Note.Content</p>
+    }
+    <footer class="note-bottom">
+        @if (Note.Tags.Count > 0)
+        {
+            <ul class="tags" aria-label="Tags">
+                @foreach (var tag in Note.Tags)
+                {
+                    <li><a class="tag" href="@TagHref(tag)">@tag</a></li>
+                }
+            </ul>
+        }
+        <div class="note-actions">
+            @* No CSS, a área de clique de Editar cobre o cartão inteiro *@
+            <button type="button" class="icon-btn note-edit" aria-label="@($"Editar {Note.Title}")" title="Editar" @onclick="OnEdit"><Icon Name="pencil" /></button>
+            <button type="button" class="icon-btn icon-btn-danger" aria-label="@($"Excluir {Note.Title}")" title="Excluir" @onclick="OnDelete"><Icon Name="trash" /></button>
+        </div>
+    </footer>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Note Note { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<string, string> TagHref { get; set; } = default!;
+    [Parameter] public EventCallback OnTogglePin { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    private string PinLabel => Note.IsPinned ? "Desafixar" : "Fixar";
+
+    // A API preenche UpdatedAt já na criação (instantes depois de CreatedAt): só conta como edição o que veio depois.
+    // As datas chegam em UTC; a tela mostra no fuso do navegador.
+    private string DateLabel => Note.UpdatedAt is { } updated && updated - Note.CreatedAt > TimeSpan.FromSeconds(1)
+        ? $"Editada em {updated.ToLocalTime():dd/MM/yyyy HH:mm}"
+        : $"Criada em {Note.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+}

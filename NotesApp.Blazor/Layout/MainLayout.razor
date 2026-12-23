@@ -1,0 +1,42 @@
+@inherits LayoutComponentBase
+@inject IAuthService Auth
+@inject SessionStore Session
+
+@* Botão, e não âncora: o roteador do Blazor intercepta "#conteudo" e o foco não sairia do lugar *@
+<button type="button" class="btn skip-link" @onclick="() => _main.FocusAsync()">Pular para o conteúdo</button>
+
+<AuthorizeView>
+    <header class="topbar">
+        <a class="brand" href=""><AppLogo /></a>
+        <div class="topbar-user">
+            <span class="user-email">@(Session.Current?.User.IsDemo == true ? "Conta demo" : context.User.Identity?.Name)</span>
+            <button type="button" class="btn btn-quiet" @onclick="Auth.LogoutAsync"><Icon Name="log-out" />Sair</button>
+        </div>
+    </header>
+</AuthorizeView>
+
+@if (Session is { IsAuthenticated: true, Current.User: { IsDemo: true, DemoExpiresAt: { } expiresAt } })
+{
+    <p class="demo-banner"><Icon Name="clock" /><span>Conta de demonstração: ela e as notas serão apagadas às @expiresAt.ToLocalTime().ToString("HH:mm").</span></p>
+}
+
+<main tabindex="-1" @ref="_main">
+    <ErrorBoundary @ref="_boundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="state" role="alert">
+                <h1 tabindex="-1">Algo deu errado</h1>
+                <p>Não foi possível mostrar esta página.</p>
+                <button type="button" class="btn btn-primary" @onclick="() => _boundary?.Recover()">Tentar novamente</button>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>
+</main>
+
+@code {
+    private ErrorBoundary? _boundary;
+    private ElementReference _main;
+
+    // Navegar para outra página limpa o erro da anterior
+    protected override void OnParametersSet() => _boundary?.Recover();
+}

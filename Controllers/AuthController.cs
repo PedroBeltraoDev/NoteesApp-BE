@@ -12,10 +12,12 @@ namespace NotesApp.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IPasswordResetService _passwordReset;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, IPasswordResetService passwordReset)
     {
         _authService = authService;
+        _passwordReset = passwordReset;
     }
 
     [HttpPost("register")]
@@ -66,6 +68,26 @@ public class AuthController : ControllerBase
     {
         await _authService.LogoutAsync(dto.RefreshToken);
         return Ok(ApiResponseDto<object?>.Ok(null, "Logout realizado com sucesso"));
+    }
+
+    /// <summary>Envia por e-mail o link para redefinir a senha. A resposta é a mesma, exista a conta ou não.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<ApiResponseDto<object?>>> ForgotPassword([FromBody] ForgotPasswordDto dto)
+    {
+        await _passwordReset.RequestAsync(dto.Email);
+        return Ok(ApiResponseDto<object?>.Ok(null, "Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha"));
+    }
+
+    /// <summary>Troca a senha com o token recebido por e-mail e encerra todas as sessões da conta.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<ApiResponseDto<object?>>> ResetPassword([FromBody] ResetPasswordDto dto)
+    {
+        await _passwordReset.ResetAsync(dto.Token, dto.Password);
+        return Ok(ApiResponseDto<object?>.Ok(null, "Senha alterada com sucesso"));
     }
 
     /// <summary>

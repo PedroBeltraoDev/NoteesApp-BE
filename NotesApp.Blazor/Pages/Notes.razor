@@ -1,0 +1,141 @@
+@page "/"
+@attribute [Authorize]
+@implements IDisposable
+@inject INotesApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@Heading · NoteesApp</PageTitle>
+
+<div class="notes-layout">
+    <aside class="sidebar">
+        <nav aria-label="Pastas">
+            <div class="sidebar-title">
+                <h2>Pastas</h2>
+                <button type="button" class="btn btn-small" aria-label="Nova pasta" @onclick="() => Open(Dialog.NewFolder)"><Icon Name="plus" />Nova</button>
+            </div>
+            <ul class="folders">
+                <li><a href="@Href(null, null)" aria-current="@Current(FolderId is null && Tag is null)"><Icon Name="note" />Todas as notas</a></li>
+                @foreach (var folder in _folders)
+                {
+                    <li @key="folder.Id">
+                        <a href="@Href(folder.Id, null)" style="@FolderColor.Style(folder.Name)" aria-current="@Current(folder.Id == FolderId)">
+                            <Icon Name="folder" />
+                            <span class="folder-name">@folder.Name</span>
+                            <span class="count">@folder.NoteCount<span class="sr-only"> notas</span></span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+        @if (_tags.Count > 0)
+        {
+            <nav aria-label="Tags">
+                <div class="sidebar-title"><h2>Tags</h2></div>
+                <ul class="tags">
+                    @foreach (var tag in _tags)
+                    {
+                        <li><a class="tag" href="@Href(null, tag)" aria-current="@Current(IsCurrentTag(tag))">@tag</a></li>
+                    }
+                </ul>
+            </nav>
+        }
+    </aside>
+
+    <section class="notes" aria-busy="@(_isLoading ? "true" : "false")">
+        <div class="notes-header">
+            <div class="notes-title">
+                <h1 tabindex="-1" @ref="_heading">@Heading</h1>
+                @if (_page is { Pagination.TotalItems: > 0 and var total })
+                {
+                    <p>@(total == 1 ? "1 nota" : $"{total} notas")</p>
+                }
+            </div>
+            <div class="notes-header-actions">
+                @if (CurrentFolder is not null)
+                {
+                    <button type="button" class="btn" @onclick="() => Open(Dialog.RenameFolder)"><Icon Name="pencil" />Renomear pasta</button>
+                    <button type="button" class="btn btn-danger-quiet" @onclick="() => Open(Dialog.DeleteFolder)"><Icon Name="trash" />Excluir pasta</button>
+                }
+                <button type="button" class="btn btn-primary" @onclick="() => Open(Dialog.NewNote)"><Icon Name="plus" />Nova nota</button>
+            </div>
+        </div>
+
+        @* A região fica sempre na página (o leitor de tela só anuncia mudanças dentro dela); o @key reinicia a animação *@
+        <div class="toast-region" role="status">@if (_status is not null){<p class="toast" @key="_statusId">@_status</p>}</div>
+        @if (_error is not null)
+        {
+            <div class="alert alert-error" role="alert">
+                <span>@_error</span>
+                <button type="button" class="btn btn-small" @onclick="ReloadAsync">Tentar novamente</button>
+            </div>
+        }
+
+        @if (_page is null)
+        {
+            if (_isLoading)
+            {
+                <p class="sr-only">Carregando notas…</p>
+                <div class="note-grid" aria-hidden="true">
+                    @for (var i = 0; i < 6; i++)
+                    {
+                        <div class="note-card skeleton"></div>
+                    }
+                </div>
+            }
+        }
+        else if (_page.Items.Count == 0)
+        {
+            <div class="state">
+                <span class="state-icon"><Icon Name="note" /></span>
+                @if (FolderId is null && Tag is null)
+                {
+                    <h2>Você ainda não tem notas</h2>
+                    <p>Anote uma ideia, uma lista ou um lembrete.</p>
+                    <button type="button" class="btn btn-primary" @onclick="() => Open(Dialog.NewNote)">Criar primeira nota</button>
+                }
+                else
+                {
+                    <h2>Nenhuma nota aqui</h2>
+                    <a class="btn" href="@Href(null, null)">Ver todas as notas</a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="note-grid">
+                @foreach (var note in _page.Items)
+                {
+                    <NoteCard @key="note.Id" Note="note" TagHref="tag => Href(null, tag)"
+                              OnTogglePin="() => TogglePinAsync(note)"
+                              OnEdit="() => Open(Dialog.EditNote, note)"
+                              OnDelete="() => Open(Dialog.DeleteNote, note)" />
+                }
+            </div>
+            <Pager Pagination="_page.Pagination" PageHref="page => Href(FolderId, Tag, page)" />
+        }
+    </section>
+</div>
+
+@switch (_dialog)
+{
+    case Dialog.NewNote:
+        <NoteDialog Folders="_folders" DefaultFolderId="CurrentFolder?.Id" OnSave="CreateNoteAsync" OnClose="CloseDialog" />
+        break;
+    case Dialog.EditNote:
+        <NoteDialog Note="_selected" Folders="_folders" OnSave="UpdateNoteAsync" OnClose="CloseDialog" />
+        break;
+    case Dialog.DeleteNote:
+        <ConfirmDialog Title="Excluir nota" Message="@($"Excluir “{_selected!.Title}”? Não dá para desfazer.")"
+                       OnConfirm="DeleteNoteAsync" OnClose="CloseDialog" />
+        break;
+    case Dialog.NewFolder:
+        <FolderDialog OnSave="CreateFolderAsync" OnClose="CloseDialog" />
+        break;
+    case Dialog.RenameFolder when CurrentFolder is not null:
+        <FolderDialog Folder="CurrentFolder" OnSave="RenameFolderAsync" OnClose="CloseDialog" />
+        break;
+    case Dialog.DeleteFolder when CurrentFolder is not null:
+        <ConfirmDialog Title="Excluir pasta" Message="@($"Excluir a pasta “{CurrentFolder.Name}”? As notas dela ficam sem pasta.")"
+                       OnConfirm="DeleteFolderAsync" OnClose="CloseDialog" />
+        break;
+}

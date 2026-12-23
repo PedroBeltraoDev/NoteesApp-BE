@@ -1,0 +1,19 @@
+@if (Pagination.TotalPages > 1)
+{
+    <nav class="pager" aria-label="Páginas">
+        @if (Pagination.Page > 1)
+        {
+            <a class="btn" rel="prev" href="@PageHref(Pagination.Page - 1)"><Icon Name="previous" />Anterior</a>
+        }
+        <span>Página @Pagination.Page de @Pagination.TotalPages</span>
+        @if (Pagination.Page < Pagination.TotalPages)
+        {
+            <a class="btn" rel="next" href="@PageHref(Pagination.Page + 1)">Próxima<Icon Name="next" /></a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public Pagination Pagination { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<int, string> PageHref { get; set; } = default!;
+}

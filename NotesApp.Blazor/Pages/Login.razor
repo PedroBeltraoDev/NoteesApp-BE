@@ -1,0 +1,31 @@
+@page "/login"
+@inherits AuthPage
+
+<PageTitle>Entrar · NoteesApp</PageTitle>
+
+<AuthCard Title="Entrar" Subtitle="Acesse suas notas" Error="@Error">
+    @if (Session.Notice is { } notice && Error is null)
+    {
+        <p class="alert alert-info" role="status">@notice</p>
+    }
+    <EditForm Model="_model" OnValidSubmit="() => SubmitAsync(() => Auth.LoginAsync(_model.Email, _model.Password))">
+        <DataAnnotationsValidator />
+        <div class="field">
+            <label for="email">E-mail</label>
+            <InputText id="email" type="email" autocomplete="username" aria-describedby="email-error" @bind-Value="_model.Email" />
+            <div id="email-error"><ValidationMessage For="() => _model.Email" /></div>
+        </div>
+        <PasswordField Id="password" Label="Senha" Autocomplete="current-password" Disabled="Busy" @bind-Value="_model.Password" />
+        <p class="forgot"><a href="forgot-password">Esqueci a senha</a></p>
+        <button type="submit" class="btn btn-primary btn-block" disabled="@Busy">@(Busy ? "Aguarde…" : "Entrar")</button>
+    </EditForm>
+
+    <button type="button" class="btn btn-block" disabled="@Busy" @onclick="() => SubmitAsync(Auth.StartDemoAsync)">
+        Experimentar sem cadastro
+    </button>
+    <p class="auth-switch">Ainda não tem conta? <a href="@WithReturnUrl("register")">Criar conta</a></p>
+</AuthCard>
+
+@code {
+    private readonly LoginModel _model = new();
+}

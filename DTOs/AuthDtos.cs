@@ -34,6 +34,26 @@ public class RefreshRequestDto
     public string RefreshToken { get; set; } = string.Empty;
 }
 
+public class ForgotPasswordDto
+{
+    [Required(ErrorMessage = "E-mail é obrigatório")]
+    [EmailAddress(ErrorMessage = "E-mail inválido")]
+    [MaxLength(254, ErrorMessage = "E-mail deve ter no máximo 254 caracteres")]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordDto
+{
+    [Required(ErrorMessage = "token é obrigatório")]
+    [MaxLength(256)]
+    public string Token { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Senha é obrigatória")]
+    [MinLength(8, ErrorMessage = "Senha deve ter pelo menos 8 caracteres")]
+    [MaxLength(128, ErrorMessage = "Senha deve ter no máximo 128 caracteres")]
+    public string Password { get; set; } = string.Empty;
+}
+
 // Confirmação de senha para excluir a conta; a conta demo não tem senha e pode mandar o corpo vazio
 public class DeleteAccountDto
 {

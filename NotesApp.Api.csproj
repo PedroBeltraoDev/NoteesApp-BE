@@ -5,6 +5,9 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 
+        <!-- O front Blazor e os testes dele moram em subpastas da API: não podem ser compilados junto dela -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);NotesApp.Blazor\**;NotesApp.Blazor.Tests\**</DefaultItemExcludes>
+
         <!-- Partida a frio: a API roda como função serverless e esfria em ~30 s parada, então cada milissegundo
              de inicialização aparece para o usuário. -->
         <!-- Sem ICU (a API não usa regras de cultura): evita carregar a biblioteca na partida -->
@@ -28,6 +31,9 @@
     <ItemGroup>
         <!-- Autenticação -->
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
+
+        <!-- E-mail (SMTP): a Microsoft recomenda o MailKit no lugar do System.Net.Mail.SmtpClient -->
+        <PackageReference Include="MailKit" Version="5.2.0" />
 
         <!-- Swagger -->
         <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
