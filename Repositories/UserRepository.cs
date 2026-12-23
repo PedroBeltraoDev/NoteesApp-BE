@@ -60,6 +60,16 @@ public class UserRepository : IUserRepository
 
     private async Task<int> DeleteWithEverythingAsync(IQueryable<User> users)
     {
+        // No SQL Server a ligação nota -> pasta é NO ACTION: as notas saem antes, na mesma transação
+        if (_context.Database.IsSqlServer())
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.Notes.Where(n => users.Any(u => u.Id == n.UserId)).ExecuteDeleteAsync();
+            var deleted = await users.ExecuteDeleteAsync();
+            await transaction.CommitAsync();
+            return deleted;
+        }
+
         // No Postgres as chaves estrangeiras em cascata apagam notas, pastas e tokens junto com a conta
         if (_context.Database.IsRelational())
             return await users.ExecuteDeleteAsync();

@@ -6,6 +6,9 @@ namespace NotesApp.Api.Data;
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    // Para o SqlServerAppDbContext, que tem as próprias opções
+    protected AppDbContext(DbContextOptions options) : base(options) { }
     
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Folder> Folders => Set<Folder>();

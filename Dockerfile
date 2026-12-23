@@ -16,6 +16,9 @@ COPY --from=build /app/publish .
 
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
+# Sem ICU (a API não usa regras de cultura): evita carregar a biblioteca na partida.
+# Para usar SQL Server, troque para 0: o driver dele não abre conexão nesse modo.
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 
 EXPOSE 8080
 
