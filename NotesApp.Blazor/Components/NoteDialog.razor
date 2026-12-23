@@ -1,0 +1,71 @@
+<Modal Title="@(Note is null ? "Nova nota" : "Editar nota")" OnClose="OnClose">
+    <EditForm Model="_model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        @if (_error is not null)
+        {
+            <p class="alert alert-error" role="alert">@_error</p>
+        }
+        <div class="field">
+            <label for="note-title">Título</label>
+            <InputText id="note-title" maxlength="@NoteModel.MaxTitleLength" autocomplete="off" aria-describedby="note-title-error" @bind-Value="_model.Title" />
+            <div id="note-title-error"><ValidationMessage For="() => _model.Title" /></div>
+        </div>
+        <div class="field">
+            <label for="note-content">Anotação</label>
+            <InputTextArea id="note-content" rows="6" maxlength="@NoteModel.MaxContentLength" aria-describedby="note-content-error" @bind-Value="_model.Content" />
+            <div id="note-content-error"><ValidationMessage For="() => _model.Content" /></div>
+        </div>
+        <div class="field-row">
+            <div class="field">
+                <label for="note-folder">Pasta</label>
+                <InputSelect id="note-folder" @bind-Value="_model.FolderId">
+                    <option value="">Sem pasta</option>
+                    @foreach (var folder in Folders)
+                    {
+                        <option value="@folder.Id">@folder.Name</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="field">
+                <label for="note-tags">Tags</label>
+                <InputText id="note-tags" autocomplete="off" aria-describedby="note-tags-hint note-tags-error" @bind-Value="_model.TagsText" />
+                <p id="note-tags-hint" class="hint">Separe por vírgulas</p>
+                <div id="note-tags-error"><ValidationMessage For="() => _model.TagsText" /></div>
+            </div>
+        </div>
+        <label class="check"><InputCheckbox @bind-Value="_model.IsPinned" /> Fixar no topo</label>
+        <div class="modal-actions">
+            <button type="button" class="btn" @onclick="OnClose">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "Salvando…" : "Salvar")</button>
+        </div>
+    </EditForm>
+</Modal>
+
+@code {
+    private NoteModel _model = new();
+    private bool _busy;
+    private string? _error;
+
+    /// <summary>Nota a editar; null cria uma nova.</summary>
+    [Parameter] public Note? Note { get; set; }
+    [Parameter] public int? DefaultFolderId { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Folder> Folders { get; set; } = [];
+    [Parameter, EditorRequired] public Func<NoteInput, Task> OnSave { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback OnClose { get; set; }
+
+    // Só na abertura: uma atualização da lista por trás não pode apagar o que a pessoa está digitando
+    protected override void OnInitialized()
+        => _model = Note is null ? new NoteModel { FolderId = DefaultFolderId } : NoteModel.From(Note);
+
+    private async Task SaveAsync()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        try { await OnSave(_model.ToInput()); }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

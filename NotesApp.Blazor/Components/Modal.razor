@@ -1,0 +1,26 @@
+@implements IAsyncDisposable
+@inject IDialogInterop Dialogs
+
+@* <dialog> nativo: o navegador prende o foco, bloqueia o fundo e trata o Esc *@
+<dialog @ref="_dialog" class="modal" aria-labelledby="@_titleId"
+        @oncancel="OnClose" @oncancel:preventDefault @onclose="OnClose">
+    <h2 id="@_titleId">@Title</h2>
+    @ChildContent
+</dialog>
+
+@code {
+    private readonly string _titleId = $"modal-{Guid.NewGuid():N}";
+    private ElementReference _dialog;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Dialogs.ShowAsync(_dialog);
+    }
+
+    public async ValueTask DisposeAsync() => await Dialogs.RestoreFocusAsync();
+}

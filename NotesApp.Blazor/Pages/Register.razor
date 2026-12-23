@@ -1,0 +1,24 @@
+@page "/register"
+@inherits AuthPage
+
+<PageTitle>Criar conta · NoteesApp</PageTitle>
+
+<AuthCard Title="Criar conta" Subtitle="Organize suas notas em pastas e tags" Error="@Error">
+    <EditForm Model="_model" OnValidSubmit="() => SubmitAsync(() => Auth.RegisterAsync(_model.Email, _model.Password))">
+        <DataAnnotationsValidator />
+        <div class="field">
+            <label for="email">E-mail</label>
+            <InputText id="email" type="email" autocomplete="username" aria-describedby="email-error" @bind-Value="_model.Email" />
+            <div id="email-error"><ValidationMessage For="() => _model.Email" /></div>
+        </div>
+        <PasswordField Id="password" Label="Senha" Autocomplete="new-password" Hint="Pelo menos 8 caracteres" Disabled="Busy" @bind-Value="_model.Password" />
+        <PasswordField Id="confirm" Label="Repita a senha" Autocomplete="new-password" Disabled="Busy" @bind-Value="_model.ConfirmPassword" />
+        <button type="submit" class="btn btn-primary btn-block" disabled="@Busy">@(Busy ? "Aguarde…" : "Criar conta")</button>
+    </EditForm>
+
+    <p class="auth-switch">Já tem conta? <a href="@WithReturnUrl("login")">Entrar</a></p>
+</AuthCard>
+
+@code {
+    private readonly RegisterModel _model = new();
+}

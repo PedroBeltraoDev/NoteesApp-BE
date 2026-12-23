@@ -167,6 +167,8 @@ appsettings.json
 appsettings.Development.json
 appsettings.Production.json
 appsettings.*.local.json
+# Configuração do front: vai para o navegador, então é pública por natureza (nunca coloque segredo nela)
+!NotesApp.Blazor/wwwroot/appsettings.json
 *.env
 .env
 .env.local

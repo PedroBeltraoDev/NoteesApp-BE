@@ -1,6 +1,8 @@
 **/bin/
 **/obj/
 NotesApp.Api.Tests/
+NotesApp.Blazor/
+NotesApp.Blazor.Tests/
 NotesApp.sln
 .git/
 .idea/

@@ -1,0 +1,33 @@
+<Modal Title="@Title" OnClose="OnClose">
+    <p>@Message</p>
+    @if (_error is not null)
+    {
+        <p class="alert alert-error" role="alert">@_error</p>
+    }
+    <div class="modal-actions">
+        <button type="button" class="btn" @onclick="OnClose">Cancelar</button>
+        <button type="button" class="btn btn-danger" disabled="@_busy" @onclick="ConfirmAsync">@(_busy ? "Excluindo…" : "Excluir")</button>
+    </div>
+</Modal>
+
+@code {
+    private bool _busy;
+    private string? _error;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Message { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public Func<Task> OnConfirm { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback OnClose { get; set; }
+
+    private async Task ConfirmAsync()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        try { await OnConfirm(); }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

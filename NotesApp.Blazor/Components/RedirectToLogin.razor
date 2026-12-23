@@ -1,0 +1,12 @@
+@inject NavigationManager Navigation
+
+@code {
+    protected override void OnInitialized()
+    {
+        var current = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var target = current.Length == 0 ? "login" : $"login?returnUrl={Uri.EscapeDataString(current)}";
+
+        // replace: o botão Voltar não deve cair de novo na página protegida
+        Navigation.NavigateTo(target, replace: true);
+    }
+}

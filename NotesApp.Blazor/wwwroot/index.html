@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="NoteesApp: suas notas organizadas em pastas e tags." />
+    <meta name="theme-color" content="#15803d" />
+    <title>NoteesApp</title>
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="splash" role="status">
+            <img src="favicon.svg" alt="" width="64" height="64" />
+            <p>Carregando o NoteesApp…</p>
+            <div class="splash-bar"></div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" role="alert">
+        Ocorreu um erro inesperado.
+        <a href="." class="reload">Recarregar</a>
+        <button type="button" class="dismiss" aria-label="Fechar aviso">✕</button>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>
