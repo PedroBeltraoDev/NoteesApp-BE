@@ -19,6 +19,22 @@ public class UserRepository : IUserRepository
     public Task<User?> GetByIdAsync(Guid id)
         => _context.Users.FirstOrDefaultAsync(u => u.Id == id);
 
+    public Task<User?> GetByPasswordResetTokenAsync(string tokenHash)
+        => _context.Users.FirstOrDefaultAsync(u => u.PasswordResetTokenHash == tokenHash);
+
+    public async Task<bool> TryResetPasswordAsync(User user, DateTime now)
+    {
+        try
+        {
+            await RevokeAllRefreshTokensAsync(user.Id, now); // o SaveChanges de lá grava junto a senha (mesmo contexto)
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
     public async Task AddAsync(User user)
     {
         _context.Users.Add(user);

@@ -153,12 +153,23 @@ namespace NotesApp.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("PasswordResetExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetTokenHash")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DemoExpiresAt")
                         .HasFilter("\"IsDemo\"");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("PasswordResetTokenHash")
                         .IsUnique();
 
                     b.ToTable("Users");

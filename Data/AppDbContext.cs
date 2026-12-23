@@ -61,6 +61,11 @@ public class AppDbContext : DbContext
             entity.Property(e => e.PasswordHash).IsRequired();
             entity.HasIndex(e => e.Email).IsUnique();
 
+            // Uso único mesmo com duas requisições simultâneas: como token de concorrência, ele entra no WHERE do UPDATE,
+            // e a segunda não encontra mais a linha
+            entity.Property(e => e.PasswordResetTokenHash).HasMaxLength(64).IsConcurrencyToken();
+            entity.HasIndex(e => e.PasswordResetTokenHash).IsUnique();
+
             // A limpeza e a contagem de demos só olham as contas demo
             entity.HasIndex(e => e.DemoExpiresAt).HasFilter("\"IsDemo\"");
         });

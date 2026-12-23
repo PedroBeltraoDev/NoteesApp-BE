@@ -15,4 +15,9 @@ public class User
     public bool IsDemo { get; init; }
 
     public DateTime? DemoExpiresAt { get; init; }
+
+    // SHA-256 (hex) do último link de "esqueci a senha"; null quando não há pedido em aberto
+    public string? PasswordResetTokenHash { get; set; }
+
+    public DateTime? PasswordResetExpiresAt { get; set; }
 }

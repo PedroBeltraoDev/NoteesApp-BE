@@ -31,14 +31,14 @@ public static class DemoSeed
                     1, ["demo"], pinned: true),
                 NewNote(
                     "Pastas e tags",
-                    "Uma pasta agrupa notas (cada nota fica em uma só). Tags são rótulos livres: uma nota pode ter várias. Use as abas Pastas e Tags para navegar.",
+                    "Uma pasta agrupa notas (cada nota fica em uma só). Tags são rótulos livres: uma nota pode ter várias. Escolha uma pasta ou uma tag para ver só as notas dela.",
                     2, ["dica", "tags"])
             ]
         };
 
         var loose = NewNote(
-            "Favoritas e ordem",
-            "Toque na estrela para favoritar e use o botão Favoritas para ver só elas. A ordem das notas pode ser por data de criação ou de edição.",
+            "Notas importantes",
+            "Marque uma nota como importante para ela aparecer antes das outras. A nota de boas-vindas já vem marcada; para voltar ao normal, é só desmarcar.",
             3, ["dica"]);
 
         return ([folder], [loose]);
