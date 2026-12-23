@@ -35,7 +35,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 - ✅ **Tratamento de Erros** global com middleware
 - ✅ **Relatório por pasta e tag**, com stored procedure no SQL Server
 - ✅ **Dois bancos**: PostgreSQL (padrão e produção) ou SQL Server, por configuração
-- ✅ **Testes** unitários e de integração, com PostgreSQL e SQL Server reais
+- ✅ **Testes** unitários e de integração, com PostgreSQL e SQL Server reais no GitHub Actions
 
 ---
 
@@ -49,6 +49,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 | **Banco de Dados** | PostgreSQL (Neon) em produção; SQL Server 2022 opcional |
 | **Front** | Blazor WebAssembly (`NotesApp.Blazor`) |
 | **Testes** | xUnit, Moq, bUnit, Testcontainers, coverlet |
+| **CI** | GitHub Actions |
 | **Documentação** | Swagger/OpenAPI |
 | **Mapeamento** | Manual (extension methods em `Mappers/NoteMapper.cs`) |
 | **Deploy** | Render (Docker) |
@@ -304,6 +305,8 @@ NotesApp.Blazor.Tests/
 Os de integração ficam em `NotesApp.IntegrationTests` e **precisam do Docker ligado**. O Testcontainers cria um PostgreSQL
 e um SQL Server descartáveis, aplica as migrations de verdade e roda **os mesmos casos nos dois**: tags, pastas, exclusão
 em cascata, datas, link de senha de uso único e relatório. Nenhum deles usa a string de conexão configurada na máquina.
+
+O workflow `.github/workflows/ci.yml` roda tudo em cada PR e na `main`, com um job por banco.
 
 ---
 
