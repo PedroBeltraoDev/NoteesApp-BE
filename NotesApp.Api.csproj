@@ -53,6 +53,8 @@
         <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
         <!-- Dependência do driver do SQL Server; fixada porque a versão que ele traz (9.0.11) tem vulnerabilidade conhecida -->
         <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+        <!-- Dependência da biblioteca de JWT; fixada porque a versão que ela traz (10.0.2) é afetada pela CVE-2026-128145 -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     </ItemGroup>
 
 </Project>
