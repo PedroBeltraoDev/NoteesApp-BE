@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Só lê o código: nenhum segredo é usado, os bancos são contêineres descartáveis
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  unit:
+    name: Build e testes unitários
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build NotesApp.sln
+      - run: dotnet test NotesApp.Api.Tests --no-build
+      - run: dotnet test NotesApp.Blazor.Tests --no-build
+
+  integration:
+    name: Integração (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Um banco com problema não esconde o resultado do outro
+      fail-fast: false
+      matrix:
+        database: [SqlServer, Postgres]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      # O Testcontainers sobe o banco no Docker que já vem no runner
+      - run: dotnet test NotesApp.IntegrationTests --filter "FullyQualifiedName~${{ matrix.database }}Tests"
