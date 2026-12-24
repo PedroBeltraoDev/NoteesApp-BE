@@ -1,6 +1,6 @@
 # 🚀 NoteesApp API - Backend
 
-API RESTful para gerenciamento de notas com organização por pastas e tags, desenvolvida com .NET 10, Entity Framework Core e PostgreSQL.
+API RESTful para gerenciamento de notas com organização por pastas e tags, desenvolvida com .NET 10, Entity Framework Core e PostgreSQL (ou SQL Server).
 
 [![Status](https://img.shields.io/badge/status-production-success)](https://noteesapp-be.onrender.com)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
@@ -12,6 +12,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 - [Arquitetura](#-arquitetura)
 - [Como Rodar Localmente](#-como-rodar-localmente)
 - [Front Blazor](#-front-blazor)
+- [PostgreSQL ou SQL Server](#-postgresql-ou-sql-server)
 - [Testes](#-testes)
 - [Deploy](#-deploy)
 - [Segurança](#-segurança)
@@ -32,7 +33,9 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 - ✅ **Health checks**: liveness (`/api/health`) e readiness com banco (`/api/health/ready`)
 - ✅ **Logs estruturados** com ILogger
 - ✅ **Tratamento de Erros** global com middleware
-- ✅ **Testes Unitários** com xUnit e Moq
+- ✅ **Relatório por pasta e tag**, com stored procedure no SQL Server
+- ✅ **Dois bancos**: PostgreSQL (padrão e produção) ou SQL Server, por configuração
+- ✅ **Testes** unitários e de integração, com PostgreSQL e SQL Server reais
 
 ---
 
@@ -43,9 +46,9 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 | **Framework** | .NET 10 |
 | **Linguagem** | C# 13 |
 | **ORM** | Entity Framework Core 10 |
-| **Banco de Dados** | PostgreSQL (Neon) |
+| **Banco de Dados** | PostgreSQL (Neon) em produção; SQL Server 2022 opcional |
 | **Front** | Blazor WebAssembly (`NotesApp.Blazor`) |
-| **Testes** | xUnit, Moq, bUnit, coverlet |
+| **Testes** | xUnit, Moq, bUnit, Testcontainers, coverlet |
 | **Documentação** | Swagger/OpenAPI |
 | **Mapeamento** | Manual (extension methods em `Mappers/NoteMapper.cs`) |
 | **Deploy** | Render (Docker) |
@@ -110,8 +113,8 @@ cp appsettings.json.example appsettings.json
 # 4. Instalar dependências
 dotnet restore NotesApp.sln
 
-# 5. Aplicar migrações
-dotnet ef database update
+# 5. Aplicar migrações (há um contexto por banco: informe o do PostgreSQL)
+dotnet ef database update --context AppDbContext
 
 # 6. Rodar a API
 dotnet run
@@ -123,7 +126,7 @@ http://localhost:5216/swagger
 > **Migration `AddColumnLimitsAndNoteIndexes`**: limita `Folder` a 100 e `Content` a 1000 caracteres
 > (`varchar`) e cria índices para a listagem. Antes de alterar as colunas ela confere se existe nota acima
 > desses limites; se existir, **aborta com uma mensagem** (nada é truncado) e você precisa ajustar esses
-> registros antes de rodar `dotnet ef database update` de novo. Em produção o banco não é migrado
+> registros antes de aplicar a migration de novo. Em produção o banco não é migrado
 > automaticamente: aplique a migration como passo do deploy.
 
 ### Variáveis de Ambiente
@@ -191,6 +194,62 @@ No PowerShell, defina antes com `$env:PORT = "5216"` e `$env:Cors__AllowedOrigin
 
 ---
 
+## 🗄 PostgreSQL ou SQL Server
+
+A API roda nos dois bancos. `Database:Provider` escolhe: `Postgres` (padrão, o de produção) ou `SqlServer`. Um valor
+desconhecido impede a partida.
+
+```bash
+# SQL Server local e descartável (troque a senha)
+docker run -d --name noteesapp-mssql -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='<senha-forte>' mcr.microsoft.com/mssql/server:2022-latest
+
+export Database__Provider=SqlServer
+export ConnectionStrings__DefaultConnection='Server=localhost,1433;Database=noteesapp;User Id=sa;Password=<senha-forte>;TrustServerCertificate=True'
+dotnet ef database update --context SqlServerAppDbContext
+dotnet run --project NotesApp.Api.csproj
+```
+
+Mudou o modelo? Gere **uma migration para cada banco**; um teste falha se faltar alguma:
+
+```bash
+dotnet ef migrations add NomeDaMudanca --context AppDbContext
+Database__Provider=SqlServer dotnet ef migrations add NomeDaMudanca --context SqlServerAppDbContext -o Migrations/SqlServer
+```
+
+### O que muda entre os bancos
+
+| Ponto | PostgreSQL | SQL Server |
+|-------|------------|------------|
+| Migrations | `Migrations/` (`AppDbContext`) | `Migrations/SqlServer/` (`SqlServerAppDbContext`, que herda do outro) |
+| Excluir a pasta | `ON DELETE SET NULL` | `NO ACTION`: o banco recusa dois caminhos de cascata até `Notes` (erro 1785), e o EF solta as notas |
+| Excluir a conta | Cascata | Apaga as notas e depois a conta, na mesma transação |
+| Nome único da pasta | Índice em `lower("Name")` | Collation `Latin1_General_100_CI_AS` na coluna |
+| Tags | `text[]` e `unnest` | JSON em `nvarchar(max)` e `OPENJSON` |
+| Índice das demos | `WHERE "IsDemo"` | `WHERE [IsDemo] = 1` |
+| Índice do link de senha | Aceita vários `NULL` | Aceita um só: o índice é filtrado com `IS NOT NULL` |
+| Datas | `timestamptz` | `datetime2`, que não guarda o fuso: um conversor marca como UTC na leitura |
+| Relatório | LINQ (não exige migration em produção) | Procedure `dbo.usp_NotesByFolderAndTag` |
+
+> **Imagem Docker com SQL Server:** as imagens rodam sem ICU (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`) para iniciar
+> mais rápido, e o driver do SQL Server não abre conexão nesse modo. Rode com `-e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0`.
+
+### E no Oracle? T-SQL e PL/SQL lado a lado
+
+O projeto **não** roda em Oracle. Esta é a tradução da procedure do relatório, como referência:
+
+| T-SQL (SQL Server) | PL/SQL (Oracle) |
+|--------------------|-----------------|
+| `CREATE OR ALTER PROCEDURE` | `CREATE OR REPLACE PROCEDURE`, em geral dentro de um `PACKAGE` |
+| `@UserId uniqueidentifier` | `p_user_id IN RAW` |
+| O `SELECT` da procedure já devolve as linhas | Devolve por um parâmetro `OUT SYS_REFCURSOR`, com `OPEN p_cursor FOR SELECT ...` |
+| `OPENJSON(n.Tags) WITH (...)` | `JSON_TABLE(n.tags, '$[*]' COLUMNS (tag VARCHAR2(200) PATH '$'))` |
+| `TRIM(x) <> N''` | `TRIM(x) IS NOT NULL`: no Oracle, texto vazio **é** `NULL` |
+| `SELECT TOP (10)` | `FETCH FIRST 10 ROWS ONLY` |
+| `BEGIN TRY ... END CATCH` | `EXCEPTION WHEN ... THEN` |
+| `IDENTITY` | `GENERATED AS IDENTITY` ou `SEQUENCE` |
+
+---
+
 ## 🧪 Testes
 
 ### Rodar Testes
@@ -204,6 +263,9 @@ dotnet test NotesApp.sln --verbosity normal
 
 # Com code coverage
 dotnet test NotesApp.sln --collect:"XPlat Code Coverage"
+
+# Sem Docker: só os testes que não precisam de banco
+dotnet test NotesApp.sln --filter "FullyQualifiedName!~IntegrationTests.SqlServerTests&FullyQualifiedName!~IntegrationTests.PostgresTests"
 
 # Apenas NoteServiceTests
 dotnet test NotesApp.sln --filter "FullyQualifiedName~NoteServiceTests"
@@ -239,11 +301,15 @@ NotesApp.Blazor.Tests/
 └── TestDoubles.cs         # servidor e storage de mentira
 ```
 
+Os de integração ficam em `NotesApp.IntegrationTests` e **precisam do Docker ligado**. O Testcontainers cria um PostgreSQL
+e um SQL Server descartáveis, aplica as migrations de verdade e roda **os mesmos casos nos dois**: tags, pastas, exclusão
+em cascata, datas, link de senha de uso único e relatório. Nenhum deles usa a string de conexão configurada na máquina.
+
 ---
 
 ### Endpoints
 
-Todas as rotas de `/api/notes`, `/api/folders`, `/api/auth/me` e `/api/auth/delete-account` exigem o header `Authorization: Bearer <accessToken>`.
+Todas as rotas de `/api/notes`, `/api/folders`, `/api/reports`, `/api/auth/me` e `/api/auth/delete-account` exigem o header `Authorization: Bearer <accessToken>`.
 
 | Método | Endpoint | Auth | Descrição |
 |--------|----------|------|-----------|
@@ -265,6 +331,7 @@ Todas as rotas de `/api/notes`, `/api/folders`, `/api/auth/me` e `/api/auth/dele
 | `DELETE` | `/api/notes/{id}` | sim | Excluir nota |
 | `GET` | `/api/notes/folders` | sim | Nomes das pastas do usuário, inclusive as vazias (para clientes antigos; prefira `/api/folders`) |
 | `GET` | `/api/notes/tags` | sim | Listar tags únicas (só do usuário) |
+| `GET` | `/api/reports/notes-by-folder-tag` | sim | Relatório: notas por pasta e tag `{ folderId, folderName, tag, noteCount, pinnedCount, lastActivityAt }`. Período opcional: `?from=2026-01-01&to=2026-01-31` (dias em UTC, os dois incluídos). Uma nota com duas tags aparece em duas linhas |
 | `GET` | `/api/folders` | sim | Pastas do usuário (inclusive as vazias) com o total de notas de cada uma: `{ id, name, noteCount, createdAt }` |
 | `GET` | `/api/folders/{id}` | sim | Uma pasta (`404` se não existir ou for de outro usuário) |
 | `POST` | `/api/folders` | sim | Criar pasta `{ "name": "Trabalho" }` (`201`; `409` se já existe uma com esse nome; `400` se vazio ou com mais de 100 caracteres) |
@@ -463,6 +530,7 @@ O `Dockerfile` original continua válido para rodar localmente (`docker build .`
 | `Email__Host`, `Email__Port` | Servidor SMTP do provedor de e-mail (porta padrão 587, com STARTTLS obrigatório) |
 | `Email__Username`, `Email__Password` | Credenciais do SMTP (*sensitive*) |
 | `Email__From` | Remetente, de um domínio verificado no provedor |
+| `Database__Provider` | Não defina: o padrão já é `Postgres` |
 | `ENABLE_SWAGGER` | true (opcional; Swagger só fica ativo em Development ou com esta variável) |
 
 `ASPNETCORE_ENVIRONMENT` já vem como `Production` na imagem.
@@ -472,10 +540,10 @@ O `Dockerfile` original continua válido para rodar localmente (`docker build .`
 O contêiner não tem terminal, então aplique as migrations da sua máquina, apontando para o banco de produção:
 
 ```bash
-ConnectionStrings__DefaultConnection="<string do Neon>" dotnet ef database update
+ConnectionStrings__DefaultConnection="<string do Neon>" dotnet ef database update --context AppDbContext
 ```
 
-(no PowerShell: `$env:ConnectionStrings__DefaultConnection="<string do Neon>"; dotnet ef database update`).
+(no PowerShell: `$env:ConnectionStrings__DefaultConnection="<string do Neon>"; dotnet ef database update --context AppDbContext`).
 Lembre que `AddUsersAndNoteOwnership` **apaga as notas existentes**. Teste antes numa *branch* do Neon.
 
 ### Banco de Dados (Neon)

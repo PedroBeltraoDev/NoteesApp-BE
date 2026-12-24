@@ -3,6 +3,7 @@
 NotesApp.Api.Tests/
 NotesApp.Blazor/
 NotesApp.Blazor.Tests/
+NotesApp.IntegrationTests/
 NotesApp.sln
 .git/
 .idea/

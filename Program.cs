@@ -183,9 +183,9 @@ if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Con
 else
     builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
-// Entity Framework
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Entity Framework: PostgreSQL (padrão) ou SQL Server, conforme Database:Provider
+builder.Services.AddNotesDatabase(builder.Configuration);
+builder.Services.AddScoped<IReportService, ReportService>();
 
 // CORS - origens permitidas vêm da configuração (Cors:AllowedOrigins), ex.: Cors__AllowedOrigins__0
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();

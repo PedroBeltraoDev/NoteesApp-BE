@@ -5,13 +5,13 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 
-        <!-- O front Blazor e os testes dele moram em subpastas da API: não podem ser compilados junto dela -->
-        <DefaultItemExcludes>$(DefaultItemExcludes);NotesApp.Blazor\**;NotesApp.Blazor.Tests\**</DefaultItemExcludes>
+        <!-- O front Blazor, os testes dele e os de integração moram em subpastas da API: não podem ser compilados junto dela -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);NotesApp.Blazor\**;NotesApp.Blazor.Tests\**;NotesApp.IntegrationTests\**</DefaultItemExcludes>
 
         <!-- Partida a frio: a API roda como função serverless e esfria em ~30 s parada, então cada milissegundo
              de inicialização aparece para o usuário. -->
-        <!-- Sem ICU (a API não usa regras de cultura): evita carregar a biblioteca na partida -->
-        <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- O modo sem ICU (InvariantGlobalization) fica nos Dockerfiles, como variável de ambiente: fixado aqui
+             ele não poderia ser desligado, e o driver do SQL Server não abre conexão nesse modo. -->
         <!-- PGO de camadas só compensa em processos longos; aqui o processo vive pouco -->
         <TieredPGO>false</TieredPGO>
         <!-- Sem a thread do GC concorrente: partida mais leve em contêiner com pouca CPU -->
@@ -50,6 +50,9 @@
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
+        <!-- Dependência do driver do SQL Server; fixada porque a versão que ele traz (9.0.11) tem vulnerabilidade conhecida -->
+        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     </ItemGroup>
 
 </Project>
