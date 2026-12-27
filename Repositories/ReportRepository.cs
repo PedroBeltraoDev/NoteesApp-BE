@@ -5,7 +5,7 @@ using NotesApp.Api.Models;
 namespace NotesApp.Api.Repositories;
 
 // PostgreSQL: a consulta é LINQ, para o relatório não exigir uma migration no banco de produção.
-// As regras são as mesmas da procedure do SQL Server; os testes de integração rodam os mesmos casos nos dois.
+// As regras são as mesmas das procedures do SQL Server e do Oracle; os testes de integração rodam os mesmos casos nos três.
 public class ReportRepository : IReportRepository
 {
     private readonly AppDbContext _context;

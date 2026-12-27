@@ -8,7 +8,7 @@ using Xunit;
 
 namespace NotesApp.IntegrationTests;
 
-// Os mesmos casos nos dois bancos: se um deles se comportar diferente, o teste dele falha.
+// Os mesmos casos nos três bancos: se um deles se comportar diferente, o teste dele falha.
 public sealed class SqlServerTests(SqlServerFixture fixture) : DatabaseTests(fixture), IClassFixture<SqlServerFixture>
 {
     // Se alguém voltar a cascata para SET NULL, a migration falha com o erro 1785; aqui fica dito o que se espera
@@ -22,6 +22,8 @@ public sealed class SqlServerTests(SqlServerFixture fixture) : DatabaseTests(fix
         Assert.Equal("NO_ACTION", action);
     }
 }
+
+public sealed class OracleTests(OracleFixture fixture) : DatabaseTests(fixture), IClassFixture<OracleFixture>;
 
 public sealed class PostgresTests(PostgresFixture fixture) : DatabaseTests(fixture), IClassFixture<PostgresFixture>;
 
@@ -83,6 +85,51 @@ public abstract class DatabaseTests(DatabaseFixture fixture)
 
         var tags = await GetDataAsync(account, "/api/notes/tags");
         Assert.Equal(["café", "casa", "urgente"], tags.EnumerateArray().Select(t => t.GetString()!.ToLowerInvariant()));
+    }
+
+    [Fact]
+    public async Task Tags_AcceptTheLargestListTheApiAllows()
+    {
+        // 20 tags de 50 letras acentuadas: no JSON cada letra vira "\u00E9", 6 vezes o tamanho
+        var account = await RegisterAsync();
+        var tags = Enumerable.Range(10, 20).Select(i => new string('é', 48) + i).ToArray();
+        await CreateNoteAsync(account, "Cheia de tags", tags: tags);
+
+        var note = (await GetDataAsync(account, $"/api/notes?tag={tags[^1].ToUpperInvariant()}")).EnumerateArray().Single();
+        Assert.Equal(tags, note.GetProperty("tags").EnumerateArray().Select(t => t.GetString()));
+    }
+
+    // ---------- Conteúdo
+
+    [Fact]
+    public async Task EmptyContent_ComesBackAsEmptyText()
+    {
+        // A nota pode ter só o título. No Oracle, texto vazio é NULL: não pode dar erro nem virar null na resposta
+        var account = await RegisterAsync();
+        await CreateNoteAsync(account, "Só o título", content: "");
+
+        var note = (await GetDataAsync(account, "/api/notes")).EnumerateArray().Single();
+        Assert.Equal("", note.GetProperty("content").GetString());
+    }
+
+    // ---------- Paginação
+
+    [Fact]
+    public async Task Pages_KeepTheOrderAndTheTotal()
+    {
+        var account = await RegisterAsync();
+        await CreateNoteAsync(account, "Fixada", pinned: true, tags: ["lista"]);
+        foreach (var title in new[] { "Um A", "Dois", "Três" })
+            await CreateNoteAsync(account, title, tags: ["lista"]);
+
+        async Task<string[]> TitlesAsync(int page) => (await GetDataAsync(account, $"/api/notes?tag=lista&page={page}&pageSize=3"))
+            .EnumerateArray().Select(n => n.GetProperty("title").GetString()!).ToArray();
+
+        Assert.Equal(["Fixada", "Três", "Dois"], await TitlesAsync(1));
+        Assert.Equal(["Um A"], await TitlesAsync(2));
+
+        var body = await account.Client.GetFromJsonAsync<JsonElement>("/api/notes?tag=lista&page=2&pageSize=3");
+        Assert.Equal(4, body.GetProperty("pagination").GetProperty("totalItems").GetInt32());
     }
 
     // ---------- Pastas
@@ -261,10 +308,11 @@ public abstract class DatabaseTests(DatabaseFixture fixture)
         return new Account(data.GetProperty("user").GetProperty("id").GetGuid(), email, client);
     }
 
-    private static async Task CreateNoteAsync(Account account, string title, string? folder = null, string[]? tags = null, bool pinned = false)
+    private static async Task CreateNoteAsync(Account account, string title, string? folder = null, string[]? tags = null, bool pinned = false,
+        string content = "Conteúdo da nota")
     {
         var response = await account.Client.PostAsJsonAsync("/api/notes",
-            new { title, content = "Conteúdo da nota", folder, tags = tags ?? [], isPinned = pinned });
+            new { title, content, folder, tags = tags ?? [], isPinned = pinned });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
 

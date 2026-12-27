@@ -61,6 +61,9 @@ builder.Services.AddSwaggerGen(c =>
     {
         [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
+
+    // Os comentários /// dos controllers aparecem na página do Swagger
+    c.IncludeXmlComments(typeof(Program).Assembly);
 });
 
 builder.Services.AddHealthChecks()
@@ -172,7 +175,6 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
-builder.Services.AddScoped<INoteRepository, NoteRepository>();
 builder.Services.AddScoped<IFolderRepository, FolderRepository>();
 builder.Services.AddScoped<INoteService, NoteService>();
 builder.Services.AddScoped<IFolderService, FolderService>();
@@ -183,7 +185,7 @@ if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Con
 else
     builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
-// Entity Framework: PostgreSQL (padrão) ou SQL Server, conforme Database:Provider
+// Entity Framework: PostgreSQL (padrão), SQL Server ou Oracle, conforme Database:Provider
 builder.Services.AddNotesDatabase(builder.Configuration);
 builder.Services.AddScoped<IReportService, ReportService>();
 

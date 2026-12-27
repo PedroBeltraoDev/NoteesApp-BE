@@ -36,10 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      # Um banco com problema não esconde o resultado do outro
+      # Um banco com problema não esconde o resultado dos outros
       fail-fast: false
       matrix:
-        database: [SqlServer, Postgres]
+        database: [SqlServer, Oracle, Postgres]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
