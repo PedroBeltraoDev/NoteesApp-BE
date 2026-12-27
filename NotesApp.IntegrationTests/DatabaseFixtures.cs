@@ -9,8 +9,12 @@ using Microsoft.Extensions.DependencyInjection;
 using NotesApp.Api.Data;
 using NotesApp.Api.Services;
 using Testcontainers.MsSql;
+using Testcontainers.Oracle;
 using Testcontainers.PostgreSql;
 using Xunit;
+
+// Um banco por vez: SQL Server, Oracle e PostgreSQL juntos passariam da memória reservada ao Docker (8 GB)
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace NotesApp.IntegrationTests;
 
@@ -65,7 +69,7 @@ public sealed class SqlServerFixture : DatabaseFixture
 {
     private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         // WithTmpfsMount criaria a pasta como root, e o SQL Server roda como o usuário mssql (10001)
-        .WithCreateParameterModifier(parameters => parameters.HostConfig.Tmpfs =
+        .WithCreateParameterModifier(parameters => parameters.HostConfig!.Tmpfs =
             new Dictionary<string, string> { ["/var/opt/mssql"] = "uid=10001,gid=0,mode=0770" })
         .Build();
 
@@ -84,6 +88,24 @@ public sealed class PostgresFixture : DatabaseFixture
         .Build();
 
     protected override DatabaseProvider Provider => DatabaseProvider.Postgres;
+    protected override IContainer Container => _container;
+    protected override string ConnectionString => _container.GetConnectionString();
+}
+
+public sealed class OracleFixture : DatabaseFixture
+{
+    // Imagem da comunidade, pequena e já com o banco criado (compactado)
+    // São uns 5 GB de memória (3 GB são os arquivos no tmpfs).
+    private readonly OracleContainer _container = new OracleBuilder("gvenzl/oracle-free:23-slim")
+        // Como no SQL Server: as pastas precisam ser do usuário do banco, oracle (54321)
+        .WithCreateParameterModifier(parameters => parameters.HostConfig!.Tmpfs = new Dictionary<string, string>
+        {
+            ["/opt/oracle/oradata"] = "uid=54321,gid=54321,mode=0775",
+            ["/opt/oracle/diag"] = "uid=54321,gid=54321,mode=0775"
+        })
+        .Build();
+
+    protected override DatabaseProvider Provider => DatabaseProvider.Oracle;
     protected override IContainer Container => _container;
     protected override string ConnectionString => _container.GetConnectionString();
 }

@@ -1,6 +1,6 @@
 # 🚀 NoteesApp API - Backend
 
-API RESTful para gerenciamento de notas com organização por pastas e tags, desenvolvida com .NET 10, Entity Framework Core e PostgreSQL (ou SQL Server).
+API RESTful para gerenciamento de notas com organização por pastas e tags, desenvolvida com .NET 10, Entity Framework Core e PostgreSQL (ou SQL Server, ou Oracle).
 
 [![Status](https://img.shields.io/badge/status-production-success)](https://noteesapp-be.onrender.com)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
@@ -12,7 +12,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 - [Arquitetura](#-arquitetura)
 - [Como Rodar Localmente](#-como-rodar-localmente)
 - [Front Blazor](#-front-blazor)
-- [PostgreSQL ou SQL Server](#-postgresql-ou-sql-server)
+- [PostgreSQL, SQL Server ou Oracle](#-postgresql-sql-server-ou-oracle)
 - [Testes](#-testes)
 - [Deploy](#-deploy)
 - [Segurança](#-segurança)
@@ -33,9 +33,9 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 - ✅ **Health checks**: liveness (`/api/health`) e readiness com banco (`/api/health/ready`)
 - ✅ **Logs estruturados** com ILogger
 - ✅ **Tratamento de Erros** global com middleware
-- ✅ **Relatório por pasta e tag**, com stored procedure no SQL Server
-- ✅ **Dois bancos**: PostgreSQL (padrão e produção) ou SQL Server, por configuração
-- ✅ **Testes** unitários e de integração, com PostgreSQL e SQL Server reais no GitHub Actions
+- ✅ **Relatório por pasta e tag**, com stored procedure no SQL Server (T-SQL) e no Oracle (PL/SQL)
+- ✅ **Três bancos**: PostgreSQL (padrão e produção), SQL Server ou Oracle, por configuração
+- ✅ **Testes** unitários e de integração, com PostgreSQL, SQL Server e Oracle reais no GitHub Actions
 
 ---
 
@@ -46,7 +46,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 | **Framework** | .NET 10 |
 | **Linguagem** | C# 13 |
 | **ORM** | Entity Framework Core 10 |
-| **Banco de Dados** | PostgreSQL (Neon) em produção; SQL Server 2022 opcional |
+| **Banco de Dados** | PostgreSQL (Neon) em produção; SQL Server 2022 ou Oracle 23ai opcionais |
 | **Front** | Blazor WebAssembly (`NotesApp.Blazor`) |
 | **Testes** | xUnit, Moq, bUnit, Testcontainers, coverlet |
 | **CI** | GitHub Actions |
@@ -195,10 +195,10 @@ No PowerShell, defina antes com `$env:PORT = "5216"` e `$env:Cors__AllowedOrigin
 
 ---
 
-## 🗄 PostgreSQL ou SQL Server
+## 🗄 PostgreSQL, SQL Server ou Oracle
 
-A API roda nos dois bancos. `Database:Provider` escolhe: `Postgres` (padrão, o de produção) ou `SqlServer`. Um valor
-desconhecido impede a partida.
+A API roda nos três bancos. `Database:Provider` escolhe: `Postgres` (padrão, o de produção), `SqlServer` ou `Oracle`. Um
+valor desconhecido impede a partida.
 
 ```bash
 # SQL Server local e descartável (troque a senha)
@@ -210,44 +210,58 @@ dotnet ef database update --context SqlServerAppDbContext
 dotnet run --project NotesApp.Api.csproj
 ```
 
+```bash
+# Oracle local e descartável (troque as senhas). Usa a imagem da comunidade, que já traz o banco criado
+docker run -d --name noteesapp-oracle -p 1521:1521 -e ORACLE_PASSWORD='<senha>' -e APP_USER=noteesapp -e APP_USER_PASSWORD='<senha>' gvenzl/oracle-free:23-slim
+
+export Database__Provider=Oracle
+export ConnectionStrings__DefaultConnection='User Id=noteesapp;Password=<senha>;Data Source=localhost:1521/FREEPDB1'
+dotnet ef database update --context OracleAppDbContext
+dotnet run --project NotesApp.Api.csproj
+```
+
+> O Oracle precisa ser o **23ai ou mais novo**: as colunas `bool` são `BOOLEAN`, tipo que o 19c e o 21c não têm.
+
 Mudou o modelo? Gere **uma migration para cada banco**; um teste falha se faltar alguma:
 
 ```bash
 dotnet ef migrations add NomeDaMudanca --context AppDbContext
 Database__Provider=SqlServer dotnet ef migrations add NomeDaMudanca --context SqlServerAppDbContext -o Migrations/SqlServer
+Database__Provider=Oracle dotnet ef migrations add NomeDaMudanca --context OracleAppDbContext -o Migrations/Oracle
 ```
 
 ### O que muda entre os bancos
 
-| Ponto | PostgreSQL | SQL Server |
-|-------|------------|------------|
-| Migrations | `Migrations/` (`AppDbContext`) | `Migrations/SqlServer/` (`SqlServerAppDbContext`, que herda do outro) |
-| Excluir a pasta | `ON DELETE SET NULL` | `NO ACTION`: o banco recusa dois caminhos de cascata até `Notes` (erro 1785), e o EF solta as notas |
-| Excluir a conta | Cascata | Apaga as notas e depois a conta, na mesma transação |
-| Nome único da pasta | Índice em `lower("Name")` | Collation `Latin1_General_100_CI_AS` na coluna |
-| Tags | `text[]` e `unnest` | JSON em `nvarchar(max)` e `OPENJSON` |
-| Índice das demos | `WHERE "IsDemo"` | `WHERE [IsDemo] = 1` |
-| Índice do link de senha | Aceita vários `NULL` | Aceita um só: o índice é filtrado com `IS NOT NULL` |
-| Datas | `timestamptz` | `datetime2`, que não guarda o fuso: um conversor marca como UTC na leitura |
-| Relatório | LINQ (não exige migration em produção) | Procedure `dbo.usp_NotesByFolderAndTag` |
+| Ponto | PostgreSQL | SQL Server | Oracle |
+|-------|------------|------------|--------|
+| Contexto e migrations | `AppDbContext`, `Migrations/` | `SqlServerAppDbContext`, `Migrations/SqlServer/` | `OracleAppDbContext`, `Migrations/Oracle/` |
+| Excluir a pasta | `ON DELETE SET NULL` | `NO ACTION`: o banco recusa dois caminhos de cascata até `Notes` (erro 1785), e o EF solta as notas | `ON DELETE SET NULL` |
+| Excluir a conta | Cascata | Apaga as notas e depois a conta, na mesma transação | Cascata |
+| Nome único da pasta | Índice em `lower("Name")` | Collation `Latin1_General_100_CI_AS` na coluna | Índice em `LOWER("Name")` |
+| Tags | `text[]` e `unnest` | JSON em `nvarchar(max)` e `OPENJSON` | JSON em `CLOB` e `JSON_TABLE` |
+| Consulta por tag | LINQ | LINQ | SQL em `OracleNoteRepository`: o provider não traduz LINQ sobre a lista |
+| Nota sem conteúdo | `''` | `''` | Texto vazio **é** `NULL`: a coluna aceita nulo, e a leitura devolve `""` |
+| Índice das demos | `WHERE "IsDemo"` | `WHERE [IsDemo] = 1` | Sem filtro: linhas com `NULL` já ficam fora do índice |
+| Índice do link de senha | Aceita vários `NULL` | Aceita um só: o índice é filtrado com `IS NOT NULL` | Aceita vários `NULL` |
+| Datas | `timestamptz` | `datetime2` sem fuso: um conversor marca como UTC na leitura | `TIMESTAMP` sem fuso: o mesmo conversor |
+| Relatório | LINQ (não exige migration em produção) | Procedure `dbo.usp_NotesByFolderAndTag` | Procedure `SP_NOTES_BY_FOLDER_TAG` |
 
 > **Imagem Docker com SQL Server:** as imagens rodam sem ICU (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`) para iniciar
 > mais rápido, e o driver do SQL Server não abre conexão nesse modo. Rode com `-e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0`.
 
-### E no Oracle? T-SQL e PL/SQL lado a lado
+### A mesma procedure em T-SQL e PL/SQL
 
-O projeto **não** roda em Oracle. Esta é a tradução da procedure do relatório, como referência:
+As duas estão nas migrations `AddNotesReportProcedure` e passam pelos mesmos testes.
 
 | T-SQL (SQL Server) | PL/SQL (Oracle) |
 |--------------------|-----------------|
-| `CREATE OR ALTER PROCEDURE` | `CREATE OR REPLACE PROCEDURE`, em geral dentro de um `PACKAGE` |
+| `CREATE OR ALTER PROCEDURE` | `CREATE OR REPLACE PROCEDURE` |
 | `@UserId uniqueidentifier` | `p_user_id IN RAW` |
-| O `SELECT` da procedure já devolve as linhas | Devolve por um parâmetro `OUT SYS_REFCURSOR`, com `OPEN p_cursor FOR SELECT ...` |
-| `OPENJSON(n.Tags) WITH (...)` | `JSON_TABLE(n.tags, '$[*]' COLUMNS (tag VARCHAR2(200) PATH '$'))` |
-| `TRIM(x) <> N''` | `TRIM(x) IS NOT NULL`: no Oracle, texto vazio **é** `NULL` |
-| `SELECT TOP (10)` | `FETCH FIRST 10 ROWS ONLY` |
-| `BEGIN TRY ... END CATCH` | `EXCEPTION WHEN ... THEN` |
-| `IDENTITY` | `GENERATED AS IDENTITY` ou `SEQUENCE` |
+| O `SELECT` da procedure já devolve as linhas | Devolve por um parâmetro `OUT SYS_REFCURSOR`, com `OPEN p_result FOR SELECT ...` |
+| Chamada com `SqlQuery` do EF | Chamada com `OracleCommand`, que lê o cursor |
+| `OPENJSON(n.Tags) WITH (...)` | `JSON_TABLE(n."Tags", '$[*]' COLUMNS (tag VARCHAR2(4000) PATH '$'))` |
+| `TRIM(x) <> N''` | `TRIM(x) IS NOT NULL`: no Oracle, texto vazio é `NULL` |
+| `CASE WHEN x IS NULL THEN 1 ELSE 0 END` para pôr os nulos no fim | `NULLS LAST` |
 
 ---
 
@@ -266,7 +280,7 @@ dotnet test NotesApp.sln --verbosity normal
 dotnet test NotesApp.sln --collect:"XPlat Code Coverage"
 
 # Sem Docker: só os testes que não precisam de banco
-dotnet test NotesApp.sln --filter "FullyQualifiedName!~IntegrationTests.SqlServerTests&FullyQualifiedName!~IntegrationTests.PostgresTests"
+dotnet test NotesApp.sln --filter "FullyQualifiedName!~IntegrationTests.SqlServerTests&FullyQualifiedName!~IntegrationTests.OracleTests&FullyQualifiedName!~IntegrationTests.PostgresTests"
 
 # Apenas NoteServiceTests
 dotnet test NotesApp.sln --filter "FullyQualifiedName~NoteServiceTests"
@@ -287,6 +301,7 @@ NotesApp.Api.Tests/
 ├── ApiIntegrationTests.cs              # API real: 401 sem/ com token inválido, paginação, health
 ├── PasswordResetTests.cs               # "esqueci a senha": prazo, uso único, intervalo, falha no envio e fluxo pela API
 ├── AuthFlowTests.cs                    # API real + banco em memória: fluxo de auth e isolamento de notas
+├── SwaggerTests.cs                     # todo endpoint tem descrição no Swagger
 └── TestHosts.cs                        # fábricas de host de teste
 ```
 
@@ -302,9 +317,10 @@ NotesApp.Blazor.Tests/
 └── TestDoubles.cs         # servidor e storage de mentira
 ```
 
-Os de integração ficam em `NotesApp.IntegrationTests` e **precisam do Docker ligado**. O Testcontainers cria um PostgreSQL
-e um SQL Server descartáveis, aplica as migrations de verdade e roda **os mesmos casos nos dois**: tags, pastas, exclusão
-em cascata, datas, link de senha de uso único e relatório. Nenhum deles usa a string de conexão configurada na máquina.
+Os de integração ficam em `NotesApp.IntegrationTests` e **precisam do Docker ligado**. O Testcontainers cria um PostgreSQL,
+um SQL Server e um Oracle descartáveis, um de cada vez, aplica as migrations de verdade e roda **os mesmos casos nos três**:
+tags, paginação, pastas, exclusão em cascata, datas, link de senha de uso único e relatório. Com os dados em memória, o
+Oracle ocupa uns 5 GB: reserve 8 GB para o Docker. Nenhum deles usa a string de conexão configurada na máquina.
 
 O workflow `.github/workflows/ci.yml` roda tudo em cada PR e na `main`, com um job por banco.
 

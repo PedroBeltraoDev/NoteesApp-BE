@@ -6,7 +6,8 @@ namespace NotesApp.Api.Data;
 public enum DatabaseProvider
 {
     Postgres,
-    SqlServer
+    SqlServer,
+    Oracle
 }
 
 public static class DatabaseSetup
@@ -30,23 +31,33 @@ public static class DatabaseSetup
         }
 
         throw new InvalidOperationException(
-            $"{ProviderKey} inválido: '{value}'. Use {string.Join(" ou ", Enum.GetNames<DatabaseProvider>())}.");
+            $"{ProviderKey} inválido: '{value}'. Use um destes: {string.Join(", ", Enum.GetNames<DatabaseProvider>())}.");
     }
 
     public static IServiceCollection AddNotesDatabase(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
 
-        if (configuration.GetDatabaseProvider() == DatabaseProvider.SqlServer)
+        // Quem pede AppDbContext recebe o contexto do banco escolhido: serviços e controllers não sabem qual é
+        switch (configuration.GetDatabaseProvider())
         {
-            // Quem pede AppDbContext recebe o SqlServerAppDbContext: os repositórios não sabem qual é o banco
-            services.AddDbContext<AppDbContext, SqlServerAppDbContext>(options => options.UseSqlServer(connectionString));
-            services.AddScoped<IReportRepository, SqlServerReportRepository>();
-        }
-        else
-        {
-            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
-            services.AddScoped<IReportRepository, ReportRepository>();
+            case DatabaseProvider.SqlServer:
+                services.AddDbContext<AppDbContext, SqlServerAppDbContext>(options => options.UseSqlServer(connectionString));
+                services.AddScoped<INoteRepository, NoteRepository>();
+                services.AddScoped<IReportRepository, SqlServerReportRepository>();
+                break;
+
+            case DatabaseProvider.Oracle:
+                services.AddDbContext<AppDbContext, OracleAppDbContext>(options => options.UseOracle(connectionString));
+                services.AddScoped<INoteRepository, OracleNoteRepository>();
+                services.AddScoped<IReportRepository, OracleReportRepository>();
+                break;
+
+            default:
+                services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+                services.AddScoped<INoteRepository, NoteRepository>();
+                services.AddScoped<IReportRepository, ReportRepository>();
+                break;
         }
 
         return services;

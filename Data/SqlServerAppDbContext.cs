@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using NotesApp.Api.Models;
 
 namespace NotesApp.Api.Data;
@@ -22,7 +21,6 @@ public class SqlServerAppDbContext : AppDbContext
     {
         base.ConfigureConventions(configurationBuilder);
 
-        // datetime2 não guarda o fuso: sem isto a data voltaria sem Kind e o JSON sairia sem o "Z"
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
     }
 
@@ -52,8 +50,4 @@ public class SqlServerAppDbContext : AppDbContext
             .HasIndex(e => e.DemoExpiresAt)
             .HasFilter("[IsDemo] = 1");
     }
-
-    private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
-        value => value,
-        value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }

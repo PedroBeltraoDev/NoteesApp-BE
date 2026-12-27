@@ -20,6 +20,11 @@ public class AuthController : ControllerBase
         _passwordReset = passwordReset;
     }
 
+    /// <summary>Cria a conta e já devolve os tokens.</summary>
+    /// <response code="201">Conta criada.</response>
+    /// <response code="400">Dados inválidos; <c>errors</c> traz as mensagens por campo.</response>
+    /// <response code="409">Já existe uma conta com esse e-mail.</response>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -31,6 +36,9 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>Cria uma conta de demonstração temporária (sem e-mail nem senha) e já devolve os tokens.</summary>
+    /// <response code="201">Conta demo criada.</response>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
+    /// <response code="503">Há contas demo demais ativas.</response>
     [HttpPost("demo")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -41,6 +49,9 @@ public class AuthController : ControllerBase
             ApiResponseDto<AuthResponseDto>.Ok(response, "Conta demo criada"));
     }
 
+    /// <summary>Troca e-mail e senha pelos tokens.</summary>
+    /// <response code="401">E-mail ou senha inválidos.</response>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -51,6 +62,8 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>Troca o refresh token por um novo par de tokens (o refresh token antigo deixa de valer).</summary>
+    /// <response code="401">Refresh token inválido, vencido ou já usado.</response>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -71,6 +84,8 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>Envia por e-mail o link para redefinir a senha. A resposta é a mesma, exista a conta ou não.</summary>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
+    /// <response code="503">O envio de e-mail não está configurado.</response>
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -81,6 +96,8 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>Troca a senha com o token recebido por e-mail e encerra todas as sessões da conta.</summary>
+    /// <response code="400">Senha inválida, ou link inválido, usado ou vencido.</response>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -94,6 +111,8 @@ public class AuthController : ControllerBase
     /// Exclui a conta de quem está logado, com as notas, pastas e sessões. É definitivo.
     /// Pede a senha atual (a conta demo, que não tem senha, pode mandar o corpo vazio).
     /// </summary>
+    /// <response code="400">Senha errada.</response>
+    /// <response code="429">Muitas tentativas: 10 por minuto por IP.</response>
     [HttpPost("delete-account")]
     [Authorize]
     [EnableRateLimiting("auth")]
@@ -103,6 +122,7 @@ public class AuthController : ControllerBase
         return Ok(ApiResponseDto<object?>.Ok(null, "Conta excluída com sucesso"));
     }
 
+    /// <summary>Dados de quem está logado.</summary>
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<ApiResponseDto<UserDto>>> Me()

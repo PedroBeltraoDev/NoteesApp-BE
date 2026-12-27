@@ -55,6 +55,8 @@ public class NotesController : ControllerBase
         return Ok(ApiResponseDto<IEnumerable<NoteResponseDto>>.Ok(items, pagination));
     }
 
+    /// <summary>Busca uma nota pelo id.</summary>
+    /// <response code="404">A nota não existe ou é de outra pessoa.</response>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ApiResponseDto<NoteResponseDto>>> GetById(int id)
     {
@@ -63,6 +65,9 @@ public class NotesController : ControllerBase
         return Ok(ApiResponseDto<NoteResponseDto>.Ok(response));
     }
 
+    /// <summary>Cria uma nota. A pasta é indicada por <c>folderId</c>; só com o nome em <c>folder</c>, ela é usada ou criada.</summary>
+    /// <response code="201">Nota criada.</response>
+    /// <response code="400">Dados inválidos; <c>errors</c> traz as mensagens por campo.</response>
     [HttpPost]
     public async Task<ActionResult<ApiResponseDto<NoteResponseDto>>> Create([FromBody] CreateNoteDto dto)
     {
@@ -75,6 +80,9 @@ public class NotesController : ControllerBase
             ApiResponseDto<NoteResponseDto>.Ok(response, "Nota criada com sucesso"));
     }
 
+    /// <summary>Altera uma nota. O id vem só da rota.</summary>
+    /// <response code="400">Dados inválidos; <c>errors</c> traz as mensagens por campo.</response>
+    /// <response code="404">A nota não existe ou é de outra pessoa.</response>
     [HttpPut("{id:int}")]
     public async Task<ActionResult<ApiResponseDto<NoteResponseDto>>> Update(int id, [FromBody] UpdateNoteDto dto)
     {
@@ -84,6 +92,8 @@ public class NotesController : ControllerBase
         return Ok(ApiResponseDto<NoteResponseDto>.Ok(response, "Nota atualizada com sucesso"));
     }
 
+    /// <summary>Exclui uma nota.</summary>
+    /// <response code="404">A nota não existe ou é de outra pessoa.</response>
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<ApiResponseDto<object?>>> Delete(int id)
     {
@@ -91,6 +101,7 @@ public class NotesController : ControllerBase
         return Ok(ApiResponseDto<object?>.Ok(null, "Nota excluída com sucesso"));
     }
 
+    /// <summary>Nomes das pastas do usuário (para clientes antigos; prefira <c>/api/folders</c>).</summary>
     [HttpGet("folders")]
     public async Task<ActionResult<ApiResponseDto<IEnumerable<string>>>> GetFolders()
     {
@@ -98,6 +109,7 @@ public class NotesController : ControllerBase
         return Ok(ApiResponseDto<IEnumerable<string>>.Ok(folders));
     }
 
+    /// <summary>Tags do usuário, sem repetir as que só diferem por maiúsculas.</summary>
     [HttpGet("tags")]
     public async Task<ActionResult<ApiResponseDto<IEnumerable<string>>>> GetTags()
     {

@@ -6,7 +6,7 @@ namespace NotesApp.Api.Repositories;
 
 public class NoteRepository : INoteRepository
 {
-    private readonly AppDbContext _context;
+    protected readonly AppDbContext _context;
 
     public NoteRepository(AppDbContext context)
     {
@@ -51,7 +51,7 @@ public class NoteRepository : INoteRepository
         {
             // Case-insensitive: "Importante" e "importante" são a mesma tag
             var lowerTag = tag.ToLower();
-            query = query.Where(n => n.Tags.Any(t => t.ToLower() == lowerTag));
+            query = FilterByTag(query, userId, lowerTag);
         }
 
         // Id como desempate mantém a ordem estável entre páginas
@@ -60,6 +60,10 @@ public class NoteRepository : INoteRepository
             .ThenByDescending(n => n.CreatedAt)
             .ThenByDescending(n => n.Id);
     }
+
+    // Virtual: o provider do Oracle não traduz consultas dentro da lista de tags (OracleNoteRepository)
+    protected virtual IQueryable<Note> FilterByTag(IQueryable<Note> query, Guid userId, string lowerTag)
+        => query.Where(n => n.Tags.Any(t => t.ToLower() == lowerTag));
 
     public async Task<IEnumerable<Note>> GetFilteredAsync(Guid userId, int? folderId, string? folder, string? tag)
     {
@@ -112,7 +116,7 @@ public class NoteRepository : INoteRepository
             .ToListAsync();
     }
 
-    internal IQueryable<string> BuildDistinctTagsQuery(Guid userId)
+    internal virtual IQueryable<string> BuildDistinctTagsQuery(Guid userId)
     {
         // unnest no banco; tags que só diferem por maiúsculas/minúsculas viram uma só
         // (mantém a grafia "menor" na ordenação, ex.: "Importante" antes de "importante")

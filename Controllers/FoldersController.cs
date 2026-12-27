@@ -36,6 +36,8 @@ public class FoldersController : ControllerBase
         return Ok(ApiResponseDto<IEnumerable<FolderResponseDto>>.Ok(folders.Select(ToResponse).ToList()));
     }
 
+    /// <summary>Busca uma pasta pelo id, com o total de notas.</summary>
+    /// <response code="404">A pasta não existe ou é de outra pessoa.</response>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ApiResponseDto<FolderResponseDto>>> GetById(int id)
     {
@@ -43,6 +45,10 @@ public class FoldersController : ControllerBase
         return Ok(ApiResponseDto<FolderResponseDto>.Ok(ToResponse(folder)));
     }
 
+    /// <summary>Cria uma pasta.</summary>
+    /// <response code="201">Pasta criada.</response>
+    /// <response code="400">Dados inválidos; <c>errors</c> traz as mensagens por campo.</response>
+    /// <response code="409">Já existe uma pasta com esse nome.</response>
     [HttpPost]
     public async Task<ActionResult<ApiResponseDto<FolderResponseDto>>> Create([FromBody] FolderRequestDto dto)
     {
@@ -54,6 +60,10 @@ public class FoldersController : ControllerBase
             ApiResponseDto<FolderResponseDto>.Ok(ToResponse(created), "Pasta criada com sucesso"));
     }
 
+    /// <summary>Renomeia a pasta.</summary>
+    /// <response code="400">Dados inválidos; <c>errors</c> traz as mensagens por campo.</response>
+    /// <response code="404">A pasta não existe ou é de outra pessoa.</response>
+    /// <response code="409">O nome já é de outra pasta.</response>
     [HttpPut("{id:int}")]
     public async Task<ActionResult<ApiResponseDto<FolderResponseDto>>> Rename(int id, [FromBody] FolderRequestDto dto)
     {
@@ -62,6 +72,7 @@ public class FoldersController : ControllerBase
     }
 
     /// <summary>Exclui a pasta. As notas dela não são apagadas: ficam sem pasta.</summary>
+    /// <response code="404">A pasta não existe ou é de outra pessoa.</response>
     [HttpDelete("{id:int}")]
     public async Task<ActionResult<ApiResponseDto<object?>>> Delete(int id)
     {
