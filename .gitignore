@@ -169,6 +169,7 @@ appsettings.Production.json
 appsettings.*.local.json
 # Configuração do front: vai para o navegador, então é pública por natureza (nunca coloque segredo nela)
 !NotesApp.Blazor/wwwroot/appsettings.json
+!NotesApp.Blazor/wwwroot/appsettings.Production.json
 *.env
 .env
 .env.local
@@ -176,3 +177,5 @@ secrets.json
 connectionstrings.json
 *.pfx
 *.p12
+# Saída do build do front (vercel-build.sh)
+NotesApp.Blazor/publish/

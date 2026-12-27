@@ -52,7 +52,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 | **CI** | GitHub Actions |
 | **Documentação** | Swagger/OpenAPI |
 | **Mapeamento** | Manual (extension methods em `Mappers/NoteMapper.cs`) |
-| **Deploy** | Render (Docker) |
+| **Deploy** | Vercel (API em contêiner, front Blazor em arquivos estáticos) |
 | **Monitoramento** | Health Checks |
 
 ---
@@ -177,10 +177,10 @@ dotnet run --project NotesApp.Blazor
 
 No PowerShell, defina antes com `$env:PORT = "5216"` e `$env:Cors__AllowedOrigins__0 = "http://localhost:5290"`.
 
-- **Endereço da API:** `ApiBaseUrl` em `NotesApp.Blazor/wwwroot/appsettings.json`. Esse arquivo vai para o navegador:
-  nunca coloque segredo nele. Em produção, inclua a origem do front em `Cors__AllowedOrigins__N` na API.
-- **Publicar:** `dotnet publish NotesApp.Blazor -c Release -o publish-blazor` gera arquivos estáticos em
-  `publish-blazor/wwwroot`. A hospedagem precisa devolver `index.html` para rotas desconhecidas (é uma SPA).
+- **Endereço da API:** `ApiBaseUrl` em `NotesApp.Blazor/wwwroot/appsettings.json` (desenvolvimento) e
+  `appsettings.Production.json` (versão publicada). Esses arquivos vão para o navegador: nunca coloque segredo neles.
+- **Publicar:** veja [Front Blazor (Vercel)](#front-blazor-vercel). Localmente, `dotnet publish NotesApp.Blazor -c Release`
+  gera arquivos estáticos; a versão publicada já aponta para a API de produção.
 
 | Decisão | Motivo |
 |---------|--------|
@@ -538,13 +538,31 @@ O `Dockerfile` original continua válido para rodar localmente (`docker build .`
 > Funções na Vercel são sem estado e escalam a zero: a primeira requisição depois de um tempo parado pode demorar
 > (partida a frio do .NET). `/api/health` não acessa o banco e é a melhor rota para checagens simples.
 
+### Front Blazor (Vercel)
+
+É um segundo projeto na Vercel, ligado a este mesmo repositório. A publicação gera só arquivos estáticos: não há servidor
+.NET rodando, quem executa o C# é o navegador (WebAssembly).
+
+1. Crie o projeto com **Root Directory** `NotesApp.Blazor` e preset **Other**. O `vercel.json` da pasta define o resto.
+2. No projeto **da API**, inclua o endereço do front em `Cors__AllowedOrigins__1` (mantenha o `__0`) e faça um *redeploy*.
+
+| No `vercel.json` | Motivo |
+|------------------|--------|
+| `buildCommand` chama `vercel-build.sh` | A imagem de build da Vercel não traz o .NET: o script instala o SDK e publica |
+| `rewrites` para `index.html`, menos `_framework`, `css` e `js` | Recarregar `/login` precisa abrir o app. Já um arquivo que falta deve dar `404`, e não receber HTML no lugar |
+| Cache de um ano em `_framework` | O nome de cada arquivo tem um hash do conteúdo: se o conteúdo muda, o nome muda |
+| `ignoreCommand` | Não gera um deploy do front quando só a API mudou |
+
+Os *previews* de PR abrem, mas não fazem login: a origem deles não está no CORS da API, e isso é proposital, porque eles
+apontam para a API de produção.
+
 ### Variáveis de Ambiente (Vercel)
 
 | Variável | Valor |
 |----------|-------|
 | `ConnectionStrings__DefaultConnection` | (string do Neon; marque como *sensitive*) |
 | `Jwt__Key` | **Obrigatória.** Chave aleatória de no mínimo 32 caracteres (*sensitive*). A API não sobe sem ela. Trocá-la derruba todas as sessões |
-| `Cors__AllowedOrigins__0` | URL do frontend (ex.: `https://noteesapp-ui.vercel.app`). Sem isso, só `http://localhost:5173` é aceito |
+| `Cors__AllowedOrigins__0`, `__1`… | URL de cada front, sem barra no fim (ex.: `https://noteesapp-ui.vercel.app`). Sem isso, só `http://localhost:5173` é aceito |
 | `PasswordReset__Url` | Página do front que recebe o link (ex.: `https://meu-front/reset-password`). Sem ela, `forgot-password` responde `503` |
 | `Email__Host`, `Email__Port` | Servidor SMTP do provedor de e-mail (porta padrão 587, com STARTTLS obrigatório) |
 | `Email__Username`, `Email__Password` | Credenciais do SMTP (*sensitive*) |
