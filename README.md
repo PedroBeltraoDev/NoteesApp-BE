@@ -2,11 +2,25 @@
 
 API RESTful para gerenciamento de notas com organização por pastas e tags, desenvolvida com .NET 10, Entity Framework Core e PostgreSQL (ou SQL Server, ou Oracle).
 
-[![Status](https://img.shields.io/badge/status-production-success)](https://noteesapp-be.onrender.com)
+[![CI](https://github.com/PedroBeltraoDev/NoteesApp-BE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PedroBeltraoDev/NoteesApp-BE/actions/workflows/ci.yml)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+
+## 🌍 Projeto no ar
+
+| O quê | Endereço |
+|-------|----------|
+| **Front Blazor** (neste repositório) | https://noteesapp-blazor.vercel.app |
+| **Front Vue** ([NoteesApp-UI](https://github.com/PedroBeltraoDev/NoteesApp-UI)) | https://noteesapp-ui.vercel.app |
+| **API** (verificação de saúde) | https://noteesapp-api.vercel.app/api/health |
+
+Os dois fronts usam a mesma API e o mesmo banco. Para testar sem criar conta, abra o front Blazor e clique em
+**Experimentar sem cadastro**: a conta já vem com notas de exemplo e dura 30 minutos.
+
+O primeiro acesso pode demorar alguns segundos: a API e o banco hibernam quando ficam sem uso.
 
 ## 📋 Índice
 
+- [Projeto no ar](#-projeto-no-ar)
 - [Funcionalidades](#-funcionalidades)
 - [Tecnologias](#-tecnologias)
 - [Arquitetura](#-arquitetura)
@@ -44,7 +58,7 @@ API RESTful para gerenciamento de notas com organização por pastas e tags, des
 | Categoria | Tecnologia |
 |-----------|------------|
 | **Framework** | .NET 10 |
-| **Linguagem** | C# 13 |
+| **Linguagem** | C# 14 |
 | **ORM** | Entity Framework Core 10 |
 | **Banco de Dados** | PostgreSQL (Neon) em produção; SQL Server 2022 ou Oracle 23ai opcionais |
 | **Front** | Blazor WebAssembly (`NotesApp.Blazor`) |
@@ -166,6 +180,8 @@ http://localhost:5216/swagger
 
 `NotesApp.Blazor` é um front em Blazor WebAssembly que consome esta API: login, cadastro, recuperação de senha, conta demo, notas (criar,
 editar, fixar, excluir), pastas, tags e paginação. Convive com o front em Vue; a API é a mesma.
+
+**No ar:** https://noteesapp-blazor.vercel.app
 
 ```bash
 # Terminal 1: API na porta 5216, aceitando a origem do front (sem PORT ela sobe na 8080)
